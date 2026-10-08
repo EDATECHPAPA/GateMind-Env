@@ -1,0 +1,15 @@
+{
+  "defaultProjectTrust": "ask",
+  "defaultTools": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "packages": [
+    "npm:pi-sub-agent@0.1.5"
+  ]
+}

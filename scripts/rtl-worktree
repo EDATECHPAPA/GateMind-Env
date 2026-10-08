@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
+[[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; run scripts/install-local.sh first.\n' "$CONFIG_FILE" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+: "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
+: "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+[[ "$RTL_PROJECT_ROOT" == /* && "$RTL_PROJECT_ROOT" != *$'\n'* ]] || { echo 'RTL_PROJECT_ROOT must be an absolute path without newlines.' >&2; exit 2; }
+quote() { local value="$1"; value="${value//\'/\'\\\'\'}"; printf "'%s'" "$value"; }
+remote_root="$(quote "$RTL_PROJECT_ROOT")"
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+"$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "export PATH=\"\$HOME/.local/bin:\$HOME/go/bin:\$PATH\"; cd $remote_root && exec gwq cd"

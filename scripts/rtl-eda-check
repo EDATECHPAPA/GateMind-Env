@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+printf 'Host: %s\n' "$(hostname -s 2>/dev/null || hostname)"
+printf 'OS: '; . /etc/os-release 2>/dev/null && printf '%s %s\n' "${NAME:-Linux}" "${VERSION_ID:-}" || uname -s
+printf 'Neovim: '; nvim --version 2>/dev/null | head -1 || echo unavailable
+printf 'Slang server: '; command -v slang-server || echo unavailable
+printf 'Open-source tools:\n'
+for tool in verilator iverilog slang yosys gtkwave; do
+  if command -v "$tool" >/dev/null 2>&1; then printf '  %-12s %s\n' "$tool" "$(command -v "$tool")"; else printf '  %-12s unavailable\n' "$tool"; fi
+done
+printf 'Commercial EDA tools:\n'
+for tool in vcs vcs-mx xrun xcelium vsim vlog vlib questa spyglass dc_shell dc_shell-xg-t genus innovus vivado xelab xsim quartus_sh; do
+  if command -v "$tool" >/dev/null 2>&1; then printf '  %-16s %s\n' "$tool" "$(command -v "$tool")"; fi
+done
+if ! command -v vcs >/dev/null 2>&1 && ! command -v xrun >/dev/null 2>&1 && ! command -v vsim >/dev/null 2>&1 && ! command -v vivado >/dev/null 2>&1; then
+  echo '  (none of the common command names were found on PATH)'
+fi
+if command -v module >/dev/null 2>&1; then
+  printf 'Environment modules: available\n'
+  module -t avail 2>&1 | head -60 || true
+else
+  echo 'Environment modules: unavailable'
+fi
+printf 'License environment (values hidden):\n'
+found=0
+for name in SNPSLMD_LICENSE_FILE LM_LICENSE_FILE MGLS_LICENSE_FILE CDS_LIC_FILE XILINXD_LICENSE_FILE; do
+  if [[ -n "${!name:-}" ]]; then printf '  %s=set\n' "$name"; found=1; else printf '  %s=unset\n' "$name"; fi
+done
+exit 0

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "local": {
+    "ghostty": false
+  },
+  "remote": {
+    "sshHost": "eda-vmware",
+    "projectRoot": "/home/CHANGE_ME/work/rtl",
+    "dotfilesRoot": "/home/CHANGE_ME/.local/share/rtl-dotfiles"
+  }
+}

@@ -1,0 +1,1 @@
+Review the requested RTL/UVM change against the project's spec and existing conventions. First inspect relevant files and dependencies on the VMware host. Return findings ordered by severity with file/line references, focusing on functional behavior, reset/clock crossings, interface compatibility, synthesis suitability, and test coverage. Do not edit files unless asked.

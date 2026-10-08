@@ -1,0 +1,22 @@
+# Shared Herdr defaults. Install backs up an existing config before replacing it.
+onboarding = false
+
+[terminal]
+new_cwd = "follow"
+
+# Open the local Pi agent or the SSH sync/connect workflow in a Herdr pane.
+[[keys.command]]
+key = "prefix+alt+p"
+type = "pane"
+command = "rtl-pi"
+
+[[keys.command]]
+key = "prefix+alt+e"
+type = "pane"
+command = "rtl-connect"
+
+# Open the remote gwq selector; all RTL worktrees live on VMware.
+[[keys.command]]
+key = "prefix+alt+w"
+type = "pane"
+command = "rtl-worktree"

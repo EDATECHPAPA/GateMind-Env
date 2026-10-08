@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
+[[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; run scripts/install-local.sh first.\n' "$CONFIG_FILE" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+: "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
+: "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+: "${RTL_REMOTE_DOTFILES:?Set RTL_REMOTE_DOTFILES in $CONFIG_FILE}"
+[[ "$RTL_PROJECT_ROOT" == /* && "$RTL_REMOTE_DOTFILES" == /* ]] || { echo 'Remote paths must be absolute.' >&2; exit 2; }
+
+WORKTREE=""
+SYNC_ONLY=0
+while (($#)); do
+  case "$1" in
+    --worktree) WORKTREE="${2:?Missing worktree name}"; shift 2 ;;
+    --sync-only) SYNC_ONLY=1; shift ;;
+    -h|--help) printf 'Usage: rtl-connect [--sync-only] [--worktree NAME]\n'; exit 0 ;;
+    *) printf 'Usage: rtl-connect [--sync-only] [--worktree NAME]\n' >&2; exit 2 ;;
+  esac
+done
+if [[ -n "$WORKTREE" ]]; then
+  [[ "$WORKTREE" != -* && "$WORKTREE" != *$'\n'* && "$WORKTREE" != *$'\r'* ]] || { echo 'Invalid worktree name.' >&2; exit 2; }
+fi
+
+quote() { local value="$1"; value="${value//\'/\'\\\'\'}"; printf "'%s'" "$value"; }
+q_remote_dotfiles="$(quote "$RTL_REMOTE_DOTFILES")"
+q_project_root="$(quote "$RTL_PROJECT_ROOT")"
+ssh -o BatchMode=no "$RTL_SSH_HOST" true
+ssh "$RTL_SSH_HOST" "mkdir -p $q_remote_dotfiles/remote $q_remote_dotfiles/scripts $q_remote_dotfiles/.backups"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="$RTL_REMOTE_DOTFILES/.backups/$STAMP"
+rsync -a --checksum --human-readable --itemize-changes --backup \
+  --backup-dir="$BACKUP_DIR" \
+  "$REPO_ROOT/remote/" "$RTL_SSH_HOST:$RTL_REMOTE_DOTFILES/remote/"
+rsync -a --checksum --human-readable --itemize-changes --backup \
+  --backup-dir="$BACKUP_DIR" \
+  "$REPO_ROOT/scripts/install-remote.sh" "$REPO_ROOT/scripts/rtl-eda-check" "$REPO_ROOT/scripts/rtl-worktree-root" \
+  "$RTL_SSH_HOST:$RTL_REMOTE_DOTFILES/scripts/"
+
+ssh "$RTL_SSH_HOST" "bash $q_remote_dotfiles/scripts/install-remote.sh --project-root $q_project_root --dotfiles-root $q_remote_dotfiles"
+(( SYNC_ONLY == 0 )) || exit 0
+if [[ -n "$WORKTREE" ]]; then
+  q_worktree="$(quote "$WORKTREE")"
+  "$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "export PATH=\"\$HOME/.local/bin:\$HOME/go/bin:\$PATH\"; path=\$(\"\$HOME/.local/bin/rtl-worktree-root\" $q_project_root $q_worktree) && cd \"\$path\" && exec \${SHELL:-/bin/bash} -l"
+else
+  "$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "cd $q_project_root && exec \${SHELL:-/bin/bash} -l"
+fi

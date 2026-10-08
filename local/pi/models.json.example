@@ -1,0 +1,17 @@
+{
+  "providers": {
+    "local": {
+      "baseUrl": "http://127.0.0.1:1234/v1",
+      "api": "openai-completions",
+      "apiKey": "${RTL_LOCAL_MODEL_API_KEY}",
+      "models": [
+        {
+          "id": "CHANGE_ME_MODEL_ID",
+          "name": "Local model",
+          "contextWindow": 32768,
+          "maxTokens": 4096
+        }
+      ]
+    }
+  }
+}

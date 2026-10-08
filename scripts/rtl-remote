@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
+[[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; configure the local dotfiles first.\n' "$CONFIG_FILE" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+: "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
+: "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+: "${RTL_REMOTE_DOTFILES:?Set RTL_REMOTE_DOTFILES in $CONFIG_FILE}"
+
+quote() { local value="$1"; value="${value//\'/\'\\\'\'}"; printf "'%s'" "$value"; }
+valid_path() {
+  local p="$1"
+  [[ -n "$p" && "$p" != /* && "$p" != *$'\n'* && "$p" != *$'\r'* ]] || return 1
+  [[ "/$p/" != *"/../"* ]] || return 1
+}
+
+WORKTREE=""
+if [[ "${1:-}" == --worktree ]]; then
+  [[ $# -ge 3 ]] || { echo 'Usage: rtl-remote --worktree NAME COMMAND ...' >&2; exit 2; }
+  WORKTREE="$2"
+  [[ -n "$WORKTREE" && "$WORKTREE" != *$'\n'* && "$WORKTREE" != *$'\r'* && "$WORKTREE" != -* ]] || { echo 'Invalid worktree name.' >&2; exit 2; }
+  shift 2
+fi
+
+q_project="$(quote "$RTL_PROJECT_ROOT")"
+if [[ -n "$WORKTREE" ]]; then
+  q_worktree="$(quote "$WORKTREE")"
+  REMOTE_CD='cd "$("$HOME/.local/bin/rtl-worktree-root" '"$q_project"' '"$q_worktree"')"'
+else
+  REMOTE_CD="cd $q_project"
+fi
+run_remote() {
+  local remote_command="$1"
+  local q_command
+  remote_command='export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"; '"$remote_command"
+  q_command="$(quote "$remote_command")"
+  ssh -T "$RTL_SSH_HOST" "bash -lc $q_command"
+}
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  rtl-remote [--worktree NAME] status | eda-check
+  rtl-remote [--worktree NAME] read -- RELPATH
+  rtl-remote [--worktree NAME] write -- RELPATH
+  rtl-remote [--worktree NAME] patch
+  rtl-remote [--worktree NAME] exec -- PROGRAM [ARGS...]
+  rtl-remote worktree list
+  rtl-remote worktree add --new BRANCH
+  rtl-remote worktree add --existing BRANCH
+  rtl-remote worktree path NAME
+  rtl-remote worktree open NAME
+USAGE
+}
+(($#)) || { usage >&2; exit 2; }
+subcommand="$1"; shift
+
+case "$subcommand" in
+  status)
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    run_remote "$REMOTE_CD && { printf 'Project: '; pwd; git status --short --branch 2>/dev/null || true; }"
+    ;;
+  eda-check)
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    ssh -T "$RTL_SSH_HOST" 'bash -lc "$HOME/.local/bin/rtl-eda-check"'
+    ;;
+  read)
+    [[ "${1:-}" == -- && $# -eq 2 ]] || { usage >&2; exit 2; }
+    path="$2"; valid_path "$path" || { echo 'Path must stay inside the selected project/worktree and be relative.' >&2; exit 2; }
+    qpath="$(quote "$path")"
+    run_remote "$REMOTE_CD && python3 -c 'import pathlib,sys; root=pathlib.Path.cwd().resolve(); p=(root/sys.argv[1]).resolve(strict=True); p.relative_to(root); sys.stdout.buffer.write(p.read_bytes())' $qpath"
+    ;;
+  write)
+    [[ "${1:-}" == -- && $# -eq 2 ]] || { usage >&2; exit 2; }
+    path="$2"; valid_path "$path" || { echo 'Path must stay inside the selected project/worktree and be relative.' >&2; exit 2; }
+    qpath="$(quote "$path")"
+    run_remote "$REMOTE_CD && python3 -c 'import os,pathlib,sys,tempfile; root=pathlib.Path.cwd().resolve(); p=root/sys.argv[1]; parent=p.parent.resolve(); parent.relative_to(root); parent.mkdir(parents=True,exist_ok=True); parent=parent.resolve(strict=True); parent.relative_to(root); fd,tmp=tempfile.mkstemp(prefix=\".rtl-write-\",dir=parent); f=os.fdopen(fd,\"wb\"); f.write(sys.stdin.buffer.read()); f.close(); os.replace(tmp,parent/p.name)' $qpath"
+    ;;
+  patch)
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    run_remote "$REMOTE_CD && git apply --whitespace=nowarn -"
+    ;;
+  exec)
+    [[ "${1:-}" == -- && $# -ge 2 ]] || { usage >&2; exit 2; }
+    shift
+    command_line=""
+    for arg in "$@"; do command_line+=" $(quote "$arg")"; done
+    run_remote "$REMOTE_CD && exec$command_line"
+    ;;
+  worktree)
+    [[ -z "$WORKTREE" ]] || { echo 'Do not combine worktree management with --worktree.' >&2; exit 2; }
+    [[ $# -ge 1 ]] || { usage >&2; exit 2; }
+    action="$1"; shift
+    case "$action" in
+      list)
+        [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+        run_remote "cd $q_project && gwq list -v"
+        ;;
+      add)
+        [[ $# -eq 2 ]] || { usage >&2; exit 2; }
+        mode="$1"; branch="$2"
+        [[ "$branch" != -* && "$branch" != *$'\n'* && "$branch" != *$'\r'* ]] || { echo 'Invalid branch name.' >&2; exit 2; }
+        qbranch="$(quote "$branch")"
+        case "$mode" in
+          --new) run_remote "cd $q_project && git check-ref-format --branch $qbranch >/dev/null && gwq add -b $qbranch" ;;
+          --existing) run_remote "cd $q_project && git check-ref-format --branch $qbranch >/dev/null && gwq add $qbranch" ;;
+          *) usage >&2; exit 2 ;;
+        esac
+        ;;
+      path)
+        [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+        qname="$(quote "$1")"
+        run_remote "\$HOME/.local/bin/rtl-worktree-root $q_project $qname"
+        ;;
+      open)
+        [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+        qname="$(quote "$1")"
+        qremote_root="$(quote "$RTL_PROJECT_ROOT")"
+        "$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "export PATH=\"\$HOME/.local/bin:\$HOME/go/bin:\$PATH\"; path=\$(\"\$HOME/.local/bin/rtl-worktree-root\" $qremote_root $qname) && cd \"\$path\" && exec \${SHELL:-/bin/bash} -l"
+        ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
+  *) usage >&2; exit 2 ;;
+esac

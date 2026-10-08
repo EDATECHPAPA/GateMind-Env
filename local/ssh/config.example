@@ -1,0 +1,8 @@
+# Add this stanza to ~/.ssh/config and replace the example values.
+Host eda-vmware
+    HostName 192.0.2.10
+    User CHANGE_ME
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

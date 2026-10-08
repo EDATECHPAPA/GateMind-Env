@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
+[[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; configure the shared dotfiles first.\n' "$CONFIG_FILE" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+: "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
+: "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+command -v pi >/dev/null || { echo 'Pi Coding Agent is not installed or not on PATH.' >&2; exit 127; }
+
+if [[ -n "${RTL_PI_WORKSPACE:-}" ]]; then
+  WORKSPACE="$RTL_PI_WORKSPACE"
+else
+  safe_host="${RTL_SSH_HOST//[^[:alnum:]_.-]/_}"
+  safe_project="${RTL_PROJECT_ROOT//[^[:alnum:]_.-]/_}"
+  WORKSPACE="${XDG_DATA_HOME:-$HOME/.local/share}/rtl-dotfiles/workspaces/${safe_host}__${safe_project}"
+fi
+mkdir -p "$WORKSPACE"
+cd "$WORKSPACE"
+exec pi "$@"

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n "${GHOSTTY_RESOURCES_DIR:-}" ]] && command -v ghostty >/dev/null 2>&1; then
+  if ghostty +ssh --help >/dev/null 2>&1; then
+    exec ghostty +ssh -- "$@"
+  fi
+fi
+exec ssh "$@"

@@ -1,0 +1,13 @@
+# Per-user machine and model configuration
+.config/
+.env
+*.local
+
+# Never commit Pi credentials, sessions, or runtime state
+auth.json
+sessions/
+state/
+
+# Editor/OS noise
+.DS_Store
+*.swp
