@@ -16,8 +16,10 @@ rtl-remote exec -- rtl-lint rtl/top.sv
 rtl-remote exec -- rtl-cdc rtl/top.sv
 ```
 
-`rtl-lint` uses `slang` when available, then VCS lint, and reports when neither
-is available. `rtl-cdc` only discovers an installed CDC tool and describes the
+`rtl-lint` runs `slang` when available. If only VCS is found, it reports that
+VCS is present but does not run it because this repository has no verified VCS
+lint command or severity mapping. If neither is available, it reports
+`TOOL=none`. `rtl-cdc` only discovers an installed CDC tool and describes the
 evidence limits; it does not guess a vendor-specific run script. The upstream
 Claude Code hook is not installed by this Pi environment.
 
