@@ -10,5 +10,12 @@ source "$CONFIG_FILE"
 [[ "$RTL_PROJECT_ROOT" == /* && "$RTL_PROJECT_ROOT" != *$'\n'* ]] || { echo 'RTL_PROJECT_ROOT must be an absolute path without newlines.' >&2; exit 2; }
 quote() { local value="$1"; value="${value//\'/\'\\\'\'}"; printf "'%s'" "$value"; }
 remote_root="$(quote "$RTL_PROJECT_ROOT")"
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  SOURCE_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+  SOURCE="$(readlink -- "$SOURCE")"
+  [[ "$SOURCE" == /* ]] || SOURCE="$SOURCE_DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 "$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "export PATH=\"\$HOME/.local/bin:\$HOME/go/bin:\$PATH\"; cd $remote_root && exec gwq cd"

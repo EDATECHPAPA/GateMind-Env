@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "local": {
-    "ghostty": false
+    "ghostty": false,
+    "ghosttyProfile": "none"
   },
   "remote": {
     "sshHost": "eda-vmware",

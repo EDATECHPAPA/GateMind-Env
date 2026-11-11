@@ -16,9 +16,10 @@ When Pi Subagent support is available, delegate execution to `rtl-uvm-regression
 3. Use only the canonical project run command. Inspect it before execution. Do not infer vendor-specific compile flags or create a new command from memory.
 4. Confirm the simulator, UVM libraries, and required license environment are available on VMware. Report availability without exposing license values. If required components are missing, stop with the blocker.
 5. Execute only the requested tests/seeds using `rtl-remote exec`. Preserve existing output paths, avoid collisions, and follow project limits on parallel jobs.
-6. Record the exact command, simulator/UVM version, seed, exit code, per-test pass/fail, log paths, and any generated coverage artifacts. Separate compile/elaboration, assertion/test, timeout, and infrastructure/license failures.
-7. Report coverage as produced/merged only when the project's actual merge step succeeds. For gap analysis, use `rtl-coverage-analysis` after the run.
-8. Do not automatically add tests, rerun failing seeds, increase the regression, modify exclusions, or change RTL/UVM. If a failure log includes a waveform, recommend `rtl-waveform-analysis` for diagnosis.
+6. For each test/seed, tie the verdict to the exact run and current source/testbench revision. Inspect the project's freshness mechanism (for example run manifest, source hash, or build dependency timestamps); mark an existing result stale or unknown if its inputs changed or freshness cannot be established. Never count stale logs as current evidence. Do not delete old outputs or silently rerun; rerun only within the requested scope.
+7. Record the exact command, simulator/UVM version, seed, exit code, per-test pass/fail, log paths, and any generated coverage artifacts. Separate compile/elaboration, assertion/test, timeout, and infrastructure/license failures. Where the project has no failure index, report each failure with a stable test/seed reference and the relevant log section; do not impose a new issue-file format without approval.
+8. Report coverage as produced/merged only when the project's actual merge step succeeds. For gap analysis, use `rtl-coverage-analysis` after the run.
+9. Do not automatically add tests, rerun failing seeds, increase the regression, modify exclusions, or change RTL/UVM. If a failure log includes a waveform, recommend `rtl-waveform-analysis` for diagnosis.
 
 ## Guardrails
 

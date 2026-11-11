@@ -20,10 +20,12 @@ When Pi Subagent support is available, delegate the architecture proposal to `rt
 7. Identify CDC crossings and state the boundary that needs synchronization. Do not prescribe a detailed synchronizer implementation unless asked for microarchitecture.
 8. Compare feasible partition options and recommend one with explicit tradeoffs. Use qualitative tradeoffs if project technology, PPA, or memory data is missing; do not invent gate counts, clock rates, or memory latency defaults.
 9. Include a Mermaid block/data-flow diagram, an interface/path table, and a requirement-to-block coverage table.
+   Treat the reviewed architecture/interface document as the structural source of truth for downstream module contracts. For each boundary, record both endpoint ports, direction, width, protocol, and known timing; track parameter propagation where it affects multiple blocks. A change to a shared boundary must trigger review of both endpoint contracts and affected integration artifacts, not just the edited table row.
 10. Follow the remote project's existing docs convention. If none exists and the user accepts the phase layout, propose:
     - `docs/phase-2-architecture/architecture.md`
     - `docs/phase-2-architecture/requirement-traceability.md`
 11. State the proposed output paths before writing. After authorization, create/update only those remote architecture documents through `rtl-remote write -- RELPATH`.
+12. On an architecture revision, compare the affected block and interface set against downstream requirements and integration skeletons. Preserve hand-authored functional sections and integration edits; identify stale artifacts and propose targeted updates instead of regenerating or overwriting them wholesale.
 
 ## Guardrails
 

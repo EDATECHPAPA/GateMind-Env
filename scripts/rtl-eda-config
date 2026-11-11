@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"; while [[ -L "$SOURCE" ]]; do SOURCE_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"; SOURCE="$(readlink -- "$SOURCE")"; [[ "$SOURCE" == /* ]] || SOURCE="$SOURCE_DIR/$SOURCE"; done
+SCRIPT_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+WORKTREE_ARGS=()
+if [[ "${1:-}" == --worktree ]]; then
+  WORKTREE_ARGS=(--worktree "${2:?Missing worktree name}")
+  shift 2
+fi
+
+case "${1:-}" in
+  "")
+    [[ $# -eq 0 ]] || { echo 'Usage: rtl-eda-config [--worktree NAME] [--refresh [--yes]]' >&2; exit 2; }
+    exec "$SCRIPT_DIR/rtl-remote" "${WORKTREE_ARGS[@]}" workflow eda-config
+    ;;
+  --refresh)
+    if [[ $# -eq 1 ]]; then
+      exec "$SCRIPT_DIR/rtl-remote" "${WORKTREE_ARGS[@]}" workflow eda-config --refresh
+    fi
+    if [[ $# -eq 2 && "$2" == --yes ]]; then
+      exec "$SCRIPT_DIR/rtl-remote" "${WORKTREE_ARGS[@]}" workflow eda-config --refresh --apply
+    fi
+    ;;
+esac
+
+echo 'Usage: rtl-eda-config [--worktree NAME] [--refresh [--yes]]' >&2
+exit 2

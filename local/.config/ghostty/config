@@ -1,0 +1,6 @@
+# Allow Herdr's prefix+Alt shortcuts to work from the left Option key on macOS.
+# This setting has no effect on Linux builds.
+macos-option-as-alt = left
+
+# Set up Ghostty's terminal environment for interactive SSH sessions.
+shell-integration-features = ssh-env,ssh-terminfo

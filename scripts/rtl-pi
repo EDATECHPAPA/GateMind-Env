@@ -7,6 +7,8 @@ CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
 source "$CONFIG_FILE"
 : "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
 : "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+export RTL_SSH_HOST RTL_PROJECT_ROOT RTL_REMOTE_DOTFILES
+export PATH="$HOME/.local/bin:$PATH"
 command -v pi >/dev/null || { echo 'Pi Coding Agent is not installed or not on PATH.' >&2; exit 127; }
 
 if [[ -n "${RTL_PI_WORKSPACE:-}" ]]; then

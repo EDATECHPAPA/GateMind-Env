@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  SOURCE_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+  SOURCE="$(readlink -- "$SOURCE")"
+  [[ "$SOURCE" == /* ]] || SOURCE="$SOURCE_DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
 [[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; run scripts/install-local.sh first.\n' "$CONFIG_FILE" >&2; exit 1; }
 # shellcheck disable=SC1090

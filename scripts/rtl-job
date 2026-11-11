@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  SOURCE_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+  SOURCE="$(readlink -- "$SOURCE")"
+  [[ "$SOURCE" == /* ]] || SOURCE="$SOURCE_DIR/$SOURCE"
+done
+REPO_ROOT="$(cd -- "$(dirname -- "$SOURCE")/.." && pwd -P)"
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
+[[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; configure the local dotfiles first.\n' "$CONFIG_FILE" >&2; exit 1; }
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+: "${RTL_SSH_HOST:?Set RTL_SSH_HOST in $CONFIG_FILE}"
+: "${RTL_PROJECT_ROOT:?Set RTL_PROJECT_ROOT in $CONFIG_FILE}"
+
+quote() { local value="$1"; value="${value//\'/\'\\\'\'}"; printf "'%s'" "$value"; }
+
+WORKTREE=""
+REMOTE_CWD=""
+while [[ "${1:-}" == --worktree || "${1:-}" == --cwd ]]; do
+  case "$1" in
+    --worktree)
+      [[ -z "$WORKTREE" && -z "$REMOTE_CWD" && $# -ge 2 ]] || { echo 'Choose one of --worktree NAME or --cwd ABSOLUTE_PATH.' >&2; exit 2; }
+      WORKTREE="$2"
+      [[ "$WORKTREE" != -* && "$WORKTREE" != *$'\n'* && "$WORKTREE" != *$'\r'* ]] || { echo 'Invalid worktree name.' >&2; exit 2; }
+      shift 2
+      ;;
+    --cwd)
+      [[ -z "$WORKTREE" && -z "$REMOTE_CWD" && $# -ge 2 ]] || { echo 'Choose one of --worktree NAME or --cwd ABSOLUTE_PATH.' >&2; exit 2; }
+      REMOTE_CWD="$2"
+      [[ "$REMOTE_CWD" == /* && "$REMOTE_CWD" != *$'\n'* && "$REMOTE_CWD" != *$'\r'* && "/${REMOTE_CWD#/}/" != *"/../"* && "$REMOTE_CWD" != */.. ]] || { echo '--cwd must be an absolute path without parent-directory segments.' >&2; exit 2; }
+      shift 2
+      ;;
+  esac
+done
+[[ $# -ge 1 ]] || { echo 'Usage: rtl-job [--worktree NAME|--cwd ABSOLUTE_PATH] start [--kind KIND] -- COMMAND... | status|log|attach|stop ...' >&2; exit 2; }
+ACTION="$1"
+shift
+
+if [[ "$ACTION" == attach ]]; then
+  [[ $# -eq 1 ]] || { echo 'Usage: rtl-job [--worktree NAME|--cwd ABSOLUTE_PATH] attach JOB_ID' >&2; exit 2; }
+  JOB_ID="$1"
+  REMOTE_ROOT="$RTL_PROJECT_ROOT"
+  if [[ -n "$WORKTREE" ]]; then
+    REMOTE_ROOT="$("$REPO_ROOT/scripts/rtl-remote" worktree path "$WORKTREE")"
+  elif [[ -n "$REMOTE_CWD" ]]; then
+    REMOTE_ROOT="$REMOTE_CWD"
+  fi
+  REMOTE_COMMAND="export PATH=\"\$HOME/.local/bin:\$HOME/go/bin:\$PATH\"; cd $(quote "$REMOTE_ROOT") && exec rtl-job attach $(quote "$JOB_ID")"
+  exec "$REPO_ROOT/scripts/rtl-ssh-tty" -t "$RTL_SSH_HOST" "bash -lc $(quote "$REMOTE_COMMAND")"
+fi
+
+REMOTE_ARGS=()
+if [[ -n "$WORKTREE" ]]; then REMOTE_ARGS=(--worktree "$WORKTREE"); fi
+if [[ -n "$REMOTE_CWD" ]]; then REMOTE_ARGS=(--cwd "$REMOTE_CWD"); fi
+exec "$REPO_ROOT/scripts/rtl-remote" "${REMOTE_ARGS[@]}" job "$ACTION" "$@"

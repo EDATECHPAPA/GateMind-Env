@@ -54,13 +54,18 @@ mkdir -p "$HOME/.local/bin"
 ln -sfn "$DOTFILES_ROOT/scripts/rtl-eda-check" "$HOME/.local/bin/rtl-eda-check"
 ln -sfn "$DOTFILES_ROOT/remote/eda/hdl-rtl-skill/bin/rtl-lint" "$HOME/.local/bin/rtl-lint"
 ln -sfn "$DOTFILES_ROOT/remote/eda/hdl-rtl-skill/bin/rtl-cdc" "$HOME/.local/bin/rtl-cdc"
+ln -sfn "$DOTFILES_ROOT/remote/eda/rtl-job" "$HOME/.local/bin/rtl-job"
 ln -sfn "$DOTFILES_ROOT/scripts/rtl-worktree-root" "$HOME/.local/bin/rtl-worktree-root"
 
-printf 'Remote LazyVim configuration is linked.\n'
-printf 'Project: %s\n' "$PROJECT_ROOT"
-printf 'Neovim: '; command -v nvim || echo 'not found'
-printf 'Slang LSP: '; command -v slang-server || echo 'not found (Mason can install it when network access is available)'
-printf 'RTL lint: '; command -v rtl-lint || echo 'not found'
-printf 'gwq: '; command -v gwq || echo 'not found (see remote/docs/gwq/README.md)'
+ln -sfn "$DOTFILES_ROOT/remote/workflow/rtl-workflow.py" "$HOME/.local/bin/rtl-workflow"
+chmod 755 "$DOTFILES_ROOT/remote/workflow/rtl-workflow.py"
+
+printf 'Remote Typecraft-style Neovim configuration is linked.\n'
+printf 'Project: %s\n' "$PROJECT_ROOT"   '\n'
+printf 'Neovim: '; command -v nvim || echo 'not found\n'
+printf 'Slang LSP: '; command -v slang-server || echo 'not found (Mason can install it when network access is available)\n'
+printf 'RTL lint: '; command -v rtl-lint || echo 'not found\n'
+printf 'gwq: '; command -v gwq || echo 'not found (see remote/docs/gwq/README.md)\n'
+printf 'tmux: '; command -v tmux || echo 'not found (required for rtl-job)\n'
 printf '\nEDA availability report:\n'
 bash -lc '"$HOME/.local/bin/rtl-eda-check"'

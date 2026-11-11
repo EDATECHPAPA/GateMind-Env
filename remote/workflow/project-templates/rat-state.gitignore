@@ -1,0 +1,3 @@
+# RAT per-project runtime state can contain private workflow/session data.
+*
+!.gitignore

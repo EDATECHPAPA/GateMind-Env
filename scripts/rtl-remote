@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  SOURCE_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+  SOURCE="$(readlink -- "$SOURCE")"
+  [[ "$SOURCE" == /* ]] || SOURCE="$SOURCE_DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/rtl-dotfiles/team.env"
 [[ -r "$CONFIG_FILE" ]] || { printf 'Missing %s; configure the local dotfiles first.\n' "$CONFIG_FILE" >&2; exit 1; }
 # shellcheck disable=SC1090
@@ -18,12 +25,23 @@ valid_path() {
 }
 
 WORKTREE=""
-if [[ "${1:-}" == --worktree ]]; then
-  [[ $# -ge 3 ]] || { echo 'Usage: rtl-remote --worktree NAME COMMAND ...' >&2; exit 2; }
-  WORKTREE="$2"
-  [[ -n "$WORKTREE" && "$WORKTREE" != *$'\n'* && "$WORKTREE" != *$'\r'* && "$WORKTREE" != -* ]] || { echo 'Invalid worktree name.' >&2; exit 2; }
-  shift 2
-fi
+REMOTE_CWD=""
+while [[ "${1:-}" == --worktree || "${1:-}" == --cwd ]]; do
+  case "$1" in
+    --worktree)
+      [[ -z "$WORKTREE" && -z "$REMOTE_CWD" && $# -ge 2 ]] || { echo 'Choose one of --worktree NAME or --cwd ABSOLUTE_PATH.' >&2; exit 2; }
+      WORKTREE="$2"
+      [[ -n "$WORKTREE" && "$WORKTREE" != *$'\n'* && "$WORKTREE" != *$'\r'* && "$WORKTREE" != -* ]] || { echo 'Invalid worktree name.' >&2; exit 2; }
+      shift 2
+      ;;
+    --cwd)
+      [[ -z "$WORKTREE" && -z "$REMOTE_CWD" && $# -ge 2 ]] || { echo 'Choose one of --worktree NAME or --cwd ABSOLUTE_PATH.' >&2; exit 2; }
+      REMOTE_CWD="$2"
+      [[ "$REMOTE_CWD" == /* && "$REMOTE_CWD" != *$'\n'* && "$REMOTE_CWD" != *$'\r'* && "/${REMOTE_CWD#/}/" != *"/../"* && "$REMOTE_CWD" != */.. ]] || { echo '--cwd must be an absolute path without parent-directory segments.' >&2; exit 2; }
+      shift 2
+      ;;
+  esac
+done
 
 q_project="$(quote "$RTL_PROJECT_ROOT")"
 if [[ -n "$WORKTREE" ]]; then
@@ -32,6 +50,7 @@ if [[ -n "$WORKTREE" ]]; then
 else
   REMOTE_CD="cd $q_project"
 fi
+if [[ -n "$REMOTE_CWD" ]]; then REMOTE_CD="cd -- $(quote "$REMOTE_CWD")"; fi
 run_remote() {
   local remote_command="$1"
   local q_command
@@ -48,6 +67,9 @@ Usage:
   rtl-remote [--worktree NAME] write -- RELPATH
   rtl-remote [--worktree NAME] patch
   rtl-remote [--worktree NAME] exec -- PROGRAM [ARGS...]
+  rtl-remote [--worktree NAME | --cwd ABSOLUTE_PATH] job start [--kind KIND] | status|log|stop ...
+  rtl-remote --cwd ABSOLUTE_PATH workflow status|finish|check|...
+  rtl-remote [--worktree NAME] workflow status|next|task|delegate-start|delegate-end|check|document|phase|skill|criterion|skill-done|init-templates|eda-config|review|cascade-pass|exclude|finish ...
   rtl-remote worktree list
   rtl-remote worktree add --new BRANCH
   rtl-remote worktree add --existing BRANCH
@@ -57,6 +79,10 @@ USAGE
 }
 (($#)) || { usage >&2; exit 2; }
 subcommand="$1"; shift
+if [[ -n "$REMOTE_CWD" && ! "$subcommand" =~ ^(status|read|write|patch|exec|job|workflow)$ ]]; then
+  echo '--cwd is only supported for project-scoped commands.' >&2
+  exit 2
+fi
 
 case "$subcommand" in
   status)
@@ -77,18 +103,31 @@ case "$subcommand" in
     [[ "${1:-}" == -- && $# -eq 2 ]] || { usage >&2; exit 2; }
     path="$2"; valid_path "$path" || { echo 'Path must stay inside the selected project/worktree and be relative.' >&2; exit 2; }
     qpath="$(quote "$path")"
-    run_remote "$REMOTE_CD && python3 -c 'import os,pathlib,sys,tempfile; root=pathlib.Path.cwd().resolve(); p=root/sys.argv[1]; parent=p.parent.resolve(); parent.relative_to(root); parent.mkdir(parents=True,exist_ok=True); parent=parent.resolve(strict=True); parent.relative_to(root); fd,tmp=tempfile.mkstemp(prefix=\".rtl-write-\",dir=parent); f=os.fdopen(fd,\"wb\"); f.write(sys.stdin.buffer.read()); f.close(); os.replace(tmp,parent/p.name)' $qpath"
+    run_remote "$REMOTE_CD && python3 \"\$HOME/.local/bin/rtl-workflow\" write $qpath"
     ;;
   patch)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }
-    run_remote "$REMOTE_CD && git apply --whitespace=nowarn -"
+    run_remote "$REMOTE_CD && python3 \"\$HOME/.local/bin/rtl-workflow\" patch"
     ;;
   exec)
     [[ "${1:-}" == -- && $# -ge 2 ]] || { usage >&2; exit 2; }
     shift
     command_line=""
     for arg in "$@"; do command_line+=" $(quote "$arg")"; done
-    run_remote "$REMOTE_CD && exec$command_line"
+    run_remote "$REMOTE_CD && python3 \"\$HOME/.local/bin/rtl-workflow\" exec --$command_line"
+    ;;
+  job)
+    [[ $# -ge 1 ]] || { usage >&2; exit 2; }
+    action="$1"; shift
+    case "$action" in start|status|log|stop) ;; *) usage >&2; exit 2 ;; esac
+    remote_job_command="rtl-job $(quote "$action")"
+    for arg in "$@"; do remote_job_command+=" $(quote "$arg")"; done
+    run_remote "$REMOTE_CD && $remote_job_command"
+    ;;
+  workflow)
+    command_line=""
+    for arg in "$@"; do command_line+=" $(quote "$arg")"; done
+    run_remote "$REMOTE_CD && python3 \"\$HOME/.local/bin/rtl-workflow\"$command_line"
     ;;
   worktree)
     [[ -z "$WORKTREE" ]] || { echo 'Do not combine worktree management with --worktree.' >&2; exit 2; }

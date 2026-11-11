@@ -31,7 +31,12 @@ The source material not directly represented by a Pi workflow has been reviewed 
 | `rat-ultraloop`, `rat-ultraloop-ppa`, `ultraloop-reviewer` | Exclude unattended implement-review-retry loops | They apply changes and repeat checks autonomously; this project keeps edits and tool runs explicitly scoped. |
 | `cdc-tool-profiles`, `lint-tool-profiles`, `sim-tool-profiles`, `syn-tool-profiles`, and DC orchestration profiles | Defer | Tool versions, licenses, libraries, constraints, and invocation policies belong to the VMware image and project. |
 | `systemc`, `codec-conformance-eval`, `codec-rd-eval`, and video codec/processing experts | Exclude unless a matching design requires them | These require SystemC/TLM or codec-specific models, standards, vectors, and reference tools not selected for this generic RTL environment. |
-| `rat-init-project`, `rat-setup`, plugin debugging/tutorial assets | Exclude or retain existing project setup docs | They scaffold Claude plugin state or duplicate this repository's installer and teammate guide. |
+| `rat-init-project` | Partially adapt to remote `/rtl-init` | Safe project scaffolding, Pi `AGENTS.md` guidance, RTL conventions, filelists, Makefiles, EDA runners, PATH-only config generation, explicit config refresh, and a managed `RTL-DOTFILES` section in root `AGENTS.md` are ported; `env_source` is never evaluated and Claude global-rule deduplication is omitted. |
+| `rat-setup`, plugin debugging/tutorial assets | Exclude or retain existing project setup docs | They configure Claude plugin state or duplicate this repository's installer and teammate guide. |
+
+## Additional upstream: `phamcuong21478/rtl-skills`
+
+Reviewed the upstream snapshot at commit `1800fd1`. Adapted the reusable ideas from `vtestgen`, `vtestrun`, and `varch`: project-native testbench scaffolding and case inventory, revision/freshness-aware regression evidence, and architecture boundary change impact. These are recorded in `rtl-testbench-scaffolding`, `rtl-test-planning`, `rtl-uvm-regression`, and `rtl-architecture`. The upstream's CPU-bus-only bench, Vivado command assumptions, Verilog-2005/synchronous-reset conventions, fixed directory layout, and Claude agent definitions are not carried over. Attribution and the Apache-2.0 license copy are in the new skill's `UPSTREAM.md` and `LICENSE`.
 
 This audit closes the useful generic RTL port. Reopen the deferred rows when the team selects an EDA image/tool policy or a project needs one of the excluded domains.
 

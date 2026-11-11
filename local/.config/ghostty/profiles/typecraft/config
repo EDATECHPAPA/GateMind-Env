@@ -1,0 +1,22 @@
+# Based on Typecraft's Ghostty config:
+# https://github.com/typecraft-dev/dotfiles/blob/master/ghostty/.config/ghostty/config
+
+# Keep GateMind's Herdr shortcuts and SSH terminal integration enabled.
+macos-option-as-alt = left
+shell-integration-features = ssh-env,ssh-terminfo
+
+theme = Catppuccin Mocha
+# font-family = Meslo LGS Nerd Font Mono
+# font-family = CaskaydiaMono Nerd Font
+# font-family = CaskaydiaCove Nerd Font
+font-size = 14
+# background-opacity = 0.95
+gtk-titlebar = false
+# custom-shader = /home/chris/bloom.glsl
+# custom-shader = /home/chris/crt.glsl
+
+# Slow down mouse scrolling.
+mouse-scroll-multiplier = 0.95
+
+# Typecraft uses this for Hyprland on Linux.
+async-backend = epoll

@@ -1,5 +1,10 @@
 # Per-user machine and model configuration
 .config/
+!local/.config/
+!local/.config/ghostty/
+!local/.config/ghostty/**
+!remote/.config/
+!remote/.config/**
 .env
 *.local
 
